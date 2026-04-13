@@ -1,0 +1,334 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,left=25mm,right=25mm,top=25mm,bottom=25mm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[square]{natbib}
+\usepackage{fancyhdr}
+\usepackage[pdftex]{graphicx}
+\usepackage{subcaption}
+\usepackage{amsmath}
+
+\captionsetup{font=sf, labelfont={sf,bf}}
+\renewcommand{\figurename}{Şekil}
+\renewcommand{\tablename}{Tablo}
+%\pdfcompresslevel=9
+%\def\shell_escape{1}
+
+\def\bildirino{UHUK-2026-1285}
+\def\Baslik{ISIL VE KİMYASAL DENGE DURUMUNDAN UZAK HİPERSONİK AKIŞLARIN AÇIK VE KAPALI ŞEMA KULLANAN SONLU HACİMLER NAVIER-STOKES ÇÖZÜCÜSÜ İLE MODELLENMESİ}
+\def\yazarlar{TUNÇ, ÇELİK}  %..Sadece yazarların soyadları
+\author{                                 %..Yazarlar
+    \parbox[t]{5cm}{\lsf\centering
+            Mehmet Furkan TUNÇ\thanks{\ssf Uzman Mühendis,
+                            E-posta: mehmetfurkan.tunc2@tai.com.tr}\\            
+            \sf
+            TUSAŞ Türk Havacılık ve Uzay Sanayii A.Ş., Ankara}
+    \hspace*{4mm}
+    \parbox[t]{5cm}{\lsf\centering
+            Bayram ÇELİK\thanks{\ssf Prof. Dr., Uzay Müh. Böl.,E-posta: celikbay@itu.edu.tr}  \\
+            \sf
+            İstanbul Teknik Üniversitesi, İstanbul}
+}
+
+%%%%%...Tanımlamalar...%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\font\sf=cmss10  scaled 1100
+\font\ssf=cmss10 scaled  900
+\font\lsf=cmss10 scaled 1200
+\font\bsf=cmssbx10 scaled 1100
+\font\lbsf=cmssbx10 scaled 1200
+\parindent 0pt \partopsep 3mm plus 1pt minus 1pt \parskip 3mm plus 1pt 
+\headheight 16pt
+\def\baslik#1{\vspace{2\abovedisplayskip}\centerline{\bsf #1}\nobreak\sloppy}
+\def\altbaslik#1{\vspace{\partopsep}{\bsf #1}\par\nobreak\sloppy}
+\def\altaltbaslik#1{\par\sf\underline{#1: }\nobreak}
+\def\refname{Kaynaklar}
+\lhead{\ssf \yazarlar}
+\rhead{\ssf \bildirino}
+\cfoot{\sf \thepage \\ \ssf Ulusal Havacılık ve Uzay Konferansı}
+\pagestyle{fancy}
+\begin{document}
+\thispagestyle{empty}
+\date{}
+\title{\sf 11. ULUSAL HAVACILIK VE UZAY KONFERANSI \hfill 
+       \lbsf \bildirino\\[-2mm]
+       \sf 17-19 Eylül 2026, Eskişehir Osmangazi Üniversitesi, Eskişehir \hfill~ \\[16mm]
+       \lbsf \Baslik }
+\maketitle
+\raggedright
+\sf
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\baslik{ÖZET}
+
+{\it Bu çalışmada, ısıl ve kimyasal denge durumundan uzak hipersonik akışların çözümünde kullanılacak açık ve kapalı şemalara sahip HAD çözücülerinin karşılaştırılmasına yönelik doğrulama altyapısı sunulmaktadır. Bu kapsamda açık şemaya sahip sonlu hacimler Navier-Stokes (N-S) çözücüsü \textit{nexaFoam} ile hipersonik çözüm kabiliyetleri geliştirilmekte olan kapalı şemaya sahip \textit{TAMS-AERO}, literatürdeki açık kaynak kodlu hipersonik çözücüler ile karşılaştırılmak istenmektedir. İlk aşamada, taşınım etkilerinden bağımsız olarak yalnızca termokimyasal süreçlerin incelenmesine imkan veren tek hücreli adyabatik ısı banyosu problemi seçilmiştir. Aynı başlangıç koşulları ve reaksiyon mekanizması altında elde edilen sıcaklık ve çeşit bileşenlerinin değişimleri literatür verileriyle karşılaştırılmıştır. Sonuçlar, geliştirilen çözücülerde kullanılacak \textit{neTCLib} (Non-Equilibrium ThermoChemical Library) kütüphanesinin \textit{nexaFoam} üzerinde başarıyla doğrulandığını ve ileri karşılaştırmalar için güvenilir bir temel sunduğunu göstermektedir. Tam metin bildiride, \textit{TAMS-AERO} sonuçları da karşılaştırmalara eklenerek açık ve kapalı şema yaklaşımları doğruluk, kararlılık ve hesaplama verimliliği açısından birlikte değerlendirilecektir. }
+
+\baslik{GİRİŞ}
+
+Yüksek hız ve seyreltik gaz koşullarında ısıl ve kimyasal dengeye ulaşma süreleri akışın karakteristik zamanı ile aynı mertebeye geldiğinde termokimyasal denge kabulleri geçerliliğini yitirmektedir. Bu nedenle klasik Navier--Stokes denklemlerinin, difüzyon akıları ve kimyasal üretim terimlerini içeren çok bileşenli bir formülasyon kullanılarak öteleme--dönme ve titreşim enerji modlarını ayıran bir enerji modeliyle genişletilmesi ihtiyacı ortaya çıkmıştır.
+
+Açık ve kapalı şema çözücü yaklaşımları bu çok ölçekli davranışı farklı stratejilerle ele almaktadır. Açık yöntemlerde zaman adımı kararlılık koşullarıyla daha sıkı sınırlanırken, kapalı yöntemlerde kaynak terimleri ve enerji etkileşimleri doğrusal olmayan iteratif yapı içinde daha az kısıtlanmış zaman adımları ile çözülebilmektedir. Termokimyasal dengeden uzak hipersonik akışlarda öteleme--dönme ve titreşim enerji modları aynı hızla dengeye ulaşmadığı için \textit{nexaFoam}'da iki-sıcaklık yaklaşımı kullanılmıştır (Denklemler \eqref{eq:governing1}--\eqref{eq:governing4}):
+
+\begin{equation}\label{eq:governing1}
+\frac{\partial \rho_s}{\partial t}
++ \frac{\partial}{\partial x_j}\left(\rho_s u_j + J_{s,j}\right)
+= \dot{w}_s
+\end{equation}
+
+\begin{equation}\label{eq:governing2}
+\frac{\partial}{\partial t}(\rho u_i)
++ \frac{\partial}{\partial x_j}\left(\rho u_i u_j + p\delta_{ij} - \tau_{ij}\right)
+= 0
+\end{equation}
+
+\begin{equation}\label{eq:governing3}
+\frac{\partial E_{TR}}{\partial t}
++ \frac{\partial}{\partial x_j}\left(
+(E_{TR}+p)u_j - \tau_{ij}u_i + q_j + \sum_{s=1}^{ns} J_{s,j} h_{TR,s}
+\right)
+= 0
+\end{equation}
+
+\begin{equation}\label{eq:governing4}
+\frac{\partial E_v}{\partial t}
++ \frac{\partial}{\partial x_j}\left(
+E_v u_j + q_{v,j} + \sum_{s=1}^{ns} J_{s,j} h_{v,s}
+\right)
+= Q_v
+\end{equation}
+
+Bu bildiride, termokimyasal dengeden uzak akışları modellemeye uygun olarak geliştirilen açık ve kapalı şemaya sahip çözücülerin tek hücreli ısı banyosu problemi üzerindeki performansları karşılaştırılmaktadır. İlk aşamada, çözücülerde kullanılacak \textit{neTCLib} kütüphanesinin \textit{nexaFoam} ile doğrulanması; devamında ise açık ve kapalı şemaya sahip çözücülerin doğruluk, kararlılık ve hesaplama maliyeti bakımından aynı test ortamında değerlendirilmesi amaçlanmaktadır.
+
+\baslik{YÖNTEM}
+
+Bu kısımda termokimyasal kütüphane \textit{neTCLib}'in kullandığı temel kimyasal ve termodinamik modeller özetlenmektedir.
+
+\altbaslik{Kimyasal Model}
+Her bir tür için kimyasal kaynak terimi, tüm reaksiyonların stokiyometrik katkılarının ileri ve geri reaksiyon hızları farkı üzerinden hesaplanmaktadır\citep{zhang2022} (Denklem \eqref{eq:chemicalSource}):
+
+\begin{equation}\label{eq:chemicalSource}
+\dot{\omega}_s
+=
+M_s
+\sum_{r=1}^{NR}
+\left(\nu_{s,r}^{\prime\prime} - \nu_{s,r}^{\prime}\right)
+\left[
+k_{f,r}
+\prod_{n=1}^{NS}
+\left(\frac{\rho_n}{M_n}\right)^{\nu_{n,r}^{\prime}}
+-
+k_{b,r}
+\prod_{n=1}^{NS}
+\left(\frac{\rho_n}{M_n}\right)^{\nu_{n,r}^{\prime\prime}}
+\right]
+\end{equation}
+
+İleri reaksiyon hız katsayısı Arrhenius tipi bağıntı ile, kontrol edici sıcaklık ise Park yaklaşımı ile tanımlanmaktadır \citep{zhang2022} (Denklemler \eqref{eq:arrheniusLaw}--\eqref{eq:ParkControlTemp}):
+\begin{equation} \label{eq:arrheniusLaw}
+k_f = A_f \times T_{c,f}^{B_f} \exp\left(-\frac{T_a}{T_{c,f}}\right)
+\end{equation}
+
+\begin{equation} \label{eq:ParkControlTemp}
+T_{c,f} = T_P = T_{tr}^{\alpha_P} \times T_v^{1-\alpha_P}
+\end{equation}
+
+Kimyasal reaksiyonlardan kaynaklanan tür miktarı değişimi uzaysal taşınımdan ayrıştırılmış olarak yalnızca zamana bağlı adi diferansiyel denklem sistemi şeklinde ele alınmaktadır.
+
+\altbaslik{Termodinamik Yaklaşımlar}
+Türlere ait özgül ısı ve entalpi sıcaklığa bağlı JANAF polinomları ile hesaplanmaktadır (Denklemler \eqref{eq:JANAFCp}--\eqref{eq:JANAFHs}) \citep{mcbride2002}:
+\begin{equation}\label{eq:JANAFCp}
+C_p(T)
+=
+R\left(
+a_1 T^{-2}
++ a_2 T^{-1}
++ a_3 T^{0}
++ a_4 T
++ a_5 T^{2}
++ a_6 T^{3}
++ a_7 T^{4}
+\right)
+\end{equation}
+\begin{equation}\label{eq:JANAFHa}
+H_a(T)
+=
+R\left(
+a_1 T^{-1}
++ a_2 \ln(T)
++ a_3 T^{1}
++ \frac{a_4 T^{2}}{2}
++ \frac{a_5 T^{3}}{3}
++ \frac{a_6 T^{4}}{4}
++ \frac{a_7 T^{5}}{5}
+\right)
+\end{equation}
+\begin{align}\label{eq:JANAFHs}
+H_s^{0} = H_a(298.15)
+\end{align}
+
+Difüzyon ile kütle taşınımı Fick yasası ile modellenmektedir (Denklem \eqref{eq:FickModel}) \citep{zhang2022}:
+\begin{equation}\label{eq:FickModel}
+J_{s \neq e,j} = -\rho D_s \frac{\partial Y_s}{\partial x_j}
+\end{equation}
+
+Toplam enerji, kinetik enerji ile öteleme, dönme ve titreşim iç enerji katkıları ve oluşum enerjilerinin toplamı olarak tanımlanmaktadır (Denklem \eqref{eq:totalEnergy}):
+\begin{equation}\label{eq:totalEnergy}
+E
+=
+\frac{1}{2}\rho \sum_i u_i^2
++ \sum_s E_{t,s}
++ \sum_s E_{r,s}
++ \sum_s E_{v,s}
++ \sum_s \rho_s h_s^{0}
+\end{equation}
+
+Titreşim enerji kaynağı, moleküler gazlar için titreşim--öteleme(V-T), titreşim--titreşim(V-V) ve kimyasal--titreşim(C-V) enerji alışveriş terimlerinin toplamıdır (Denklem \eqref{eq:vibSource}) \citep{zhang2022}:
+\begin{equation}\label{eq:vibSource}
+Q_v = \sum_{s=\mathrm{mol.}} Q_{s,V-T} + \sum_{s=\mathrm{mol.}} Q_{s,V-V} + \sum_{s=\mathrm{mol.}} Q_{s,C-V}
+\end{equation}
+
+Dinamik viskozite Blottner bağıntısı ile, ısı akısı ise iki-sıcaklık yaklaşımına uygun Fourier yasası ile modellenmektedir (Denklemler \eqref{eq:Blottner}--\eqref{eq:Fourier}) \citep{zhang2022}:
+\begin{equation}\label{eq:Blottner}
+\mu_s
+=
+0.1 \times \exp\left(
+(A_B \ln(T) + B_B)\ln(T) + C_B
+\right)
+\end{equation}
+
+\begin{equation}\label{eq:Fourier}
+q_j
+=
+-\left(\kappa_t + \kappa_r\right)\frac{\partial T_{tr}}{\partial x_j}
+- \kappa_v \frac{\partial T_v}{\partial x_j}
+=
+- \kappa_{tr}\frac{\partial T_{tr}}{\partial x_j}
+- \kappa_v \frac{\partial T_v}{\partial x_j}
+\end{equation}
+
+Isıl iletim katsayısı Eucken tipi yaklaşım ile, difüzyon katsayısı ise sabit Lewis sayısı varsayımı altında tanımlanmaktadır (Denklemler \eqref{eq:Eucken}--\eqref{eq:DiffusionModel}) \citep{zhang2022}:
+\begin{align}\label{eq:Eucken}
+\kappa_{tr}
+&=
+\mu_s\left(
+\frac{5}{2}c_{v,t,s} + c_{v,r,s}
+\right)
+\\[6pt]
+\kappa_v
+&=
+\eta_v \mu_s,
+\qquad
+\eta_v = 1.2
+\end{align}
+\begin{equation}\label{eq:DiffusionModel}
+D_s = D = \frac{\kappa_{tr}\,Le}{\rho C_p}
+\end{equation}
+
+Karışım özellikleri Wilke karışım kuralı ile hesaplanmaktadır (Denklemler \eqref{eq:WilkeMainMixing}--\eqref{eq:WilkeScaling}) \citep{zhang2022}:
+\begin{equation}\label{eq:WilkeMainMixing}
+Q = \sum_s \frac{Q_s X_s}{\phi_s}
+\end{equation}
+
+\begin{equation}\label{eq:WilkeScaling}
+\phi_s
+=
+X_s
++
+\sum_{r \neq s}
+X_r
+\left[
+1
++
+\sqrt{\frac{\mu_s}{\mu_r}}
+\left(\frac{M_r}{M_s}\right)^{1/4}
+\right]^2
+\left[
+\sqrt{8\left(1+\frac{M_s}{M_r}\right)}
+\right]^{-1}
+\end{equation}
+
+Bahsedilen kabullerin çizdiği çerçeve, \textit{nexaFoam} ve \textit{TAMS-AERO} için gerekli termokimyasal altyapıyı sağlamaktadır.
+
+\baslik{UYGULAMALAR VE DEĞERLENDİRME}
+Bu bölümde, \textit{neTCLib} kütüphanesinin doğrulanması amacıyla tek hücreli adyabatik ısı banyosu vakasına ait sonuçlar sunulmaktadır. Havanın makroskobik olarak hareketsiz kabul edildiği ve hesap alanının tek hücre ile temsil edildiği bu düzenek, taşınım etkilerinden arındırılmış sıfır boyutlu bir problemdir. Doğrulama çalışması, beş gazlı hava karışımı ($N_2$, $O_2$, $NO$, $N$, $O$) ve 19 reaksiyonlu kimyasal mekanizma için ısıl denge kabulüyle \textit{nexaFoam} kullanılarak gerçekleştirilmiştir. Başlangıç koşulları $T=10000\ \mathrm{K}$, $U=0\ \mathrm{m/s}$, $p=6383.475\ \mathrm{Pa}$, $\Delta t=10^{-9}\ \mathrm{s}$ ve $t_{end}=10^{-3}\ \mathrm{s}$, başlangıç mol kesirleri ise $X_{N_2}=0.79$ ve $X_{O_2}=0.21$ olarak alınmıştır; kullanılan reaksiyon mekanizması Tablo~\ref{tab:air5_19reactions}'de verilmiştir.
+
+\begin{table}[h!]
+\centering
+\caption{Beş tür hava modeli için kullanılan 19 reaksiyonlu kimyasal mekanizma \citep{vatansever2020}}
+\label{tab:air5_19reactions}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{c l c l}
+\hline
+\textbf{No} & \textbf{Reaksiyon} & \textbf{No} & \textbf{Reaksiyon} \\
+\hline
+1  & $O_2 + N \rightarrow O + O + N$     & 11 & $NO + N_2 \rightarrow N + O + N_2$ \\
+2  & $O_2 + NO \rightarrow O + O + NO$   & 12 & $NO + O_2 \rightarrow N + O + O_2$ \\
+3  & $O_2 + N_2 \rightarrow O + O + N_2$ & 13 & $NO + NO \rightarrow N + O + NO$ \\
+4  & $O_2 + O_2 \rightarrow O + O + O_2$ & 14 & $NO + O \rightarrow N + O + O$ \\
+5  & $O_2 + O \rightarrow O + O + O$     & 15 & $NO + N \rightarrow N + O + N$ \\
+6  & $N_2 + O \rightarrow N + N + O$     & 16 & $NO + O \rightarrow O_2 + N$ \\
+7  & $N_2 + O_2 \rightarrow N + N + O_2$ & 17 & $N_2 + O \rightarrow NO + N$ \\
+8  & $N_2 + NO \rightarrow N + N + NO$   & 18 & $O_2 + N \rightarrow NO + O$ \\
+9  & $N_2 + N_2 \rightarrow N + N + N_2$ & 19 & $NO + N \rightarrow N_2 + O$ \\
+10 & $N_2 + N \rightarrow N + N + N$     &    &                                   \\
+\hline
+\end{tabular}
+\end{table}
+
+Karşılaştırmaya, literatürde aynı vaka için sonuç veren \textit{SU2-NEMO} \citep{maier2021}, \textit{LeMANS} \citep{scalabrin2007}, \textit{dsmcFoam} \citep{scanlon2015}, \textit{hy2Foam} \citep{casseau2016} ve \textit{eilmer}\citep{gibbons2023} çözücüleri dahil edilmiştir. Bunlardan \textit{SU2-NEMO}, \textit{hy2Foam} ve \textit{eilmer} açık şemalı, \textit{LeMANS} kapalı şemalı sonlu hacimler N-S çözücüleriyken; \textit{dsmcFoam} ise kinetik temelli DSMC(Direct Simulation Monte Carlo) yaklaşımını temsil etmektedir.
+
+\begin{figure}[h!]\centering
+\includegraphics[width=0.75\textwidth]{comparison.png} \\
+\caption{Literatürdeki Çözücüler İle Karşılaştırma}
+\label{fig2}
+\end{figure}
+
+Şekil~\ref{fig2}, \textit{nexaFoam} ile elde edilen sıcaklık değişiminin literatürdeki çözücülerin verdiği sonuçlarla genel olarak uyumlu bir profil çizdiğini göstermektedir. Son sıcaklık değerinin özellikle \textit{dsmcFoam} ve \textit{hy2Foam} çözümlerine yakın olması, \textit{neTCLib} altyapısının doğrulama vakası için güvenilir sonuçlar verdiğine işaret etmektedir. Profiller arasındaki farkların ise viskozite, ısı iletim katsayısı, iç enerji modlarının hesaplanması gibi termodinamik modelleme tercihleri ile kimyasal kaynak terimlerinin güncellenme biçiminden kaynaklanmış olabileceği değerlendirilmektedir.
+
+\baslik{SONUÇ}
+
+Bu çalışmada, \textit{neTCLib} kütüphanesinin doğrulama sürecinin ilk aşaması sunulmuş; beş çeşitli, 19 reaksiyonlu adyabatik ısı banyosu vakasında \textit{nexaFoam} ile elde edilen sonuçların literatürle uyumlu olduğu ve özellikle son sıcaklık bakımından \textit{dsmcFoam} ile \textit{hy2Foam} çözümlerine yaklaştığı gösterilmiştir.
+
+İlerleyen aşamada \textit{neTCLib}, denge durumundan uzak gazların titreşim-öteleme (V-T) ve titreşim-titreşim (V-V) termal modlarında denge durumuna ulaşması için ek adyabatik ısı banyosu vakaları ile doğrulanacaktır. Bu bağlamda \textit{$N_2$'nin V-T termal dengesine ulaşması}, \textit{$N_2$-$N$'nin V-T termal dengesine ulaşması}, \textit{$N_2$-$N$'nin kimyasal dengeye ulaşması} ve \textit{$N_2$-$O_2$'nin V-T ve V-V termal dengelerine ulaşması} vakaları incelenecek; hipersonik çözüm kabiliyetleri geliştirilmekte olan \textit{TAMS-AERO} çözücüsünün sonuçları da tam metin bildiriye dahil edilecektir.
+
+\begin{thebibliography}{99}
+\bibitem[Casseau vd.(2016)]{casseau2016}
+   Casseau, V., Palharini, R. C., Scanlon, T. J. ve Brown, R. E., 2016.
+   {\it A Two-Temperature Open-Source CFD Model for Hypersonic Reacting Flows, Part One: Zero-Dimensional Analysis},
+   Aerospace, Cilt.3, No.34.
+
+\bibitem[Gibbons vd.(2023)]{gibbons2023}
+   Gibbons, N. N., Damm, K. A., Jacobs, P. A. ve Gollan, R. J., 2023.
+   {\it Eilmer: An open-source multi-physics hypersonic flow solver},
+   Computer Physics Communications, Cilt.282.
+
+\bibitem[Maier vd.(2021)]{maier2021}
+   Maier, W. T., Needels, J. T., Garbacz, C., Morgado, F., Alonso, J. J. ve Fossati, M., 2021.
+   {\it SU2-NEMO: An Open-Source Framework for High-Mach Nonequilibrium Multi-Species Flows},
+   Aerospace, Cilt.8, No.193.
+
+\bibitem[McBride, Zehe ve Gordon(2002)]{mcbride2002}
+   McBride, B. J., Zehe, M. J. ve Gordon, S., 2002.
+   {\it NASA Glenn Coefficients for Calculating Thermodynamic Properties of Individual Species},
+   NASA Technical Report, Cilt.1, No.1.
+
+\bibitem[Scalabrin(2007)]{scalabrin2007}
+   Scalabrin, L. C., 2007.
+   {\it Numerical Simulation of Weakly Ionized Hypersonic Flow Over Reentry Capsules},
+   The University of Michigan.
+
+\bibitem[Scanlon vd.(2015)]{scanlon2015}
+   Scanlon, T. J., White, C., Borg, M. K. ve Palharini, R. C., 2015.
+   {\it Open-Source Direct Simulation Monte Carlo Chemistry Modeling for Hypersonic Flows},
+   AIAA Journal, Cilt.53, No.6.
+
+\bibitem[Vatansever(2020)]{vatansever2020}
+   Vatansever, D., 2020.
+   {\it Computational Investigations for Shock Wave - Boundary Layer Interactions of a Thermally Non-Equilibrium Hypersonic Flow},
+   Istanbul Technical University.
+
+\bibitem[Zhang, Zhang, Wang ve Su(2022)]{zhang2022}
+   Zhang, W., Zhang, Z., Wang, X. ve Su, T., 2022.
+   {\it A review of the mathematical modeling of equilibrium and nonequilibrium hypersonic flows},
+   Advances in Aerodynamics, Cilt.4, No.38.
+
+\end{thebibliography}
+
+\end{document}
