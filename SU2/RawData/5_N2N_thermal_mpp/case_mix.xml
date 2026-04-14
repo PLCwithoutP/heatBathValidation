@@ -1,0 +1,8 @@
+<!-- Case 2: N2-N V-T only, 2T thermal nonequilibrium, no chemistry -->
+<mixture name="N2-N-2T"
+         state_model="ChemNonEqTTv"
+         thermo_db="NASA-9">
+    <species>
+        N N2
+    </species>
+</mixture>
