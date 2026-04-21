@@ -4,10 +4,10 @@ import matplotlib.pyplot as plt
 import sys
 
 def main():
-    parser = argparse.ArgumentParser(description="Interactive CFD Relaxation Plotter")
+    parser = argparse.ArgumentParser(description="Automated CFD Relaxation Plotter")
     parser.add_argument("--case", nargs=2, action='append', metavar=('LABELS', 'FILE'),
-                        help="Add a case: provide labels (comma-separated for multi-col) and file path")
-    parser.add_argument("--field", type=str, required=True, help="Y-axis label (e.g. Temperature (K))")
+                        help="Add a case: provide labels (comma-separated) and file path")
+    parser.add_argument("--field", type=str, required=True, help="Y-axis label")
     parser.add_argument("--title", type=str, default="Temperature Relaxation", help="Plot title")
     parser.add_argument("--output", type=str, default="relaxation_plot.png", help="Output filename")
 
@@ -28,72 +28,48 @@ def main():
 
     fig, ax = plt.subplots(figsize=(10, 6))
     
-    # --- Expanded Custom Color Cycle ---
-    colors = ['blue', 'green', 'yellow', 'purple', 'red', 'orange', 'gold', 'cyan', 'magenta', 'brown']
+    # Specified "live colors" cycle
+    colors = ['purple', 'navy', 'red', 'orange', 'lime', 'darkgreen', 'blue', 'darkred']
+    
+    # Marker pool: + x - o . & (Note: '-' mapped to '_', '&' mapped to '*')
+    markers_pool = ['+', 'x', '_', 'o', '.', '*']
+    
     plot_count = 0
+    marker_ptr = 0
 
-    for labels_str, file_path in args.case:
+    for file_idx, (labels_str, file_path) in enumerate(args.case):
         try:
-            # Load and sort by time (1st column)
             df = pd.read_csv(file_path)
             df = df.sort_values(by=df.columns[0])
             
             time = df.iloc[:, 0]
             data_cols = df.iloc[:, 1:]
-            
-            # Split labels for multi-column files
             user_labels = [l.strip() for l in labels_str.split(',')]
+            
+            # Pattern: 2 Line files, then 2 Marker files, then 2 Line files...
+            is_marker_group = (file_idx // 2) % 2 == 1
             
             for i in range(data_cols.shape[1]):
                 label = user_labels[i] if i < len(user_labels) else f"Col {i+1}"
                 y_data = data_cols.iloc[:, i]
-                
-                print(f"\n--- Dataset: {label} ---")
-                choice = input("Plot as [l]ine, [m]arker, or [b]oth? ").lower().strip()
-                
-                # Fetch color based on plot count
                 current_color = colors[plot_count % len(colors)]
                 
                 style_kwargs = {
                     'label': label,
                     'color': current_color,
-                    'alpha': 0.9
+                    'alpha': 0.9,
+                    'linewidth': 2
                 }
 
-                if choice in ['m', 'b']:
-                    m_choice = input("Marker type: [+], [x], [*], [o], [=], or [#]? ").strip()
-                    
-                    # Map standard characters to matplotlib recognized markers. 
-                    # '=' and '#' need Mathtext formatting ('$...$') to render as literal text characters.
-                    marker_map = {
-                        '+': '+',
-                        'x': 'x',
-                        '*': '*',
-                        'o': 'o',
-                        '=': '$=$',
-                        '#': '$#$'
-                    }
-                    
-                    # Fallback to '+' if unrecognized
-                    marker_type = marker_map.get(m_choice, '+')
-                    
+                # Apply marker if in marker group and markers are still available
+                if is_marker_group and marker_ptr < len(markers_pool):
                     style_kwargs.update({
-                        'marker': marker_type, 
-                        'markersize': 7
+                        'marker': markers_pool[marker_ptr],
+                        'markersize': 8,
+                        'linestyle': 'None'
                     })
-                    
-                    if choice == 'm':
-                        # If marker ONLY, force them to be black
-                        style_kwargs.update({
-                            'linestyle': 'None',
-                            'markeredgecolor': 'black', 
-                            'markerfacecolor': 'black'
-                        })
-                    else:
-                        # If BOTH, use smooth line and let marker inherit the line color
-                        style_kwargs.update({'linestyle': '-', 'linewidth': 1.5})
+                    marker_ptr += 1
                 else:
-                    # Default to smooth line for line-only plots
                     style_kwargs.update({'linestyle': '-', 'linewidth': 2})
 
                 ax.plot(time, y_data, **style_kwargs)
@@ -107,11 +83,8 @@ def main():
     ax.set_xlabel('Time (s)', fontweight='bold')
     ax.set_ylabel(args.field, fontweight='bold')
     ax.set_title(args.title, fontsize=14, pad=15)
-    
-    # Logarithmic grid handling
     ax.grid(True, which="major", color='gray', linestyle='-', alpha=0.5)
     ax.grid(True, which="minor", color='lightgray', linestyle=':', alpha=0.3)
-    
     ax.legend(loc='best')
     plt.tight_layout()
     
